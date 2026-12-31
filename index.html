@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tableau de bord autonome comparant les modèles d'IA open weights et fermés avec des benchmarks publics.">
+  <title>IA de pointe — Open weights vs modèles fermés</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f;
+      --panel: #0f1d33;
+      --panel-strong: #132540;
+      --line: #243654;
+      --text: #eef4ff;
+      --muted: #9fb0c7;
+      --open: #2dd4bf;
+      --closed: #a78bfa;
+      --accent: #60a5fa;
+      --link: #7dd3fc;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    a { color: var(--link); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+    .hero {
+      padding: 72px 0 70px;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(45, 212, 191, .16), transparent 34%),
+        radial-gradient(circle at 88% 20%, rgba(167, 139, 250, .18), transparent 36%),
+        linear-gradient(180deg, #0a1730 0%, var(--bg) 100%);
+      border-bottom: 1px solid rgba(36, 54, 84, .7);
+    }
+    .eyebrow, .kicker {
+      margin: 0 0 10px;
+      color: var(--accent);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .eyebrow { display: flex; align-items: center; gap: 9px; }
+    .pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--open);
+      box-shadow: 0 0 0 5px rgba(45, 212, 191, .12);
+    }
+    h1 {
+      max-width: 940px;
+      margin: 0;
+      font-size: clamp(2.2rem, 5.4vw, 4.6rem);
+      line-height: 1.04;
+      letter-spacing: -.045em;
+    }
+    h1 span { color: var(--open); }
+    .hero p:not(.eyebrow) { max-width: 760px; margin: 22px 0 0; color: var(--muted); font-size: 1.08rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 10px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .button:hover { border-color: var(--accent); }
+    .button.primary { background: var(--accent); border-color: var(--accent); color: #06111f; }
+    .button.ghost { background: transparent; }
+    .button.small { min-height: 38px; padding: 8px 13px; font-size: .88rem; }
+    .kpis {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: -34px;
+    }
+    .kpi, .card {
+      background: linear-gradient(145deg, rgba(19, 37, 64, .96), rgba(15, 29, 51, .96));
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .18);
+    }
+    .kpi { padding: 20px; }
+    .kpi-value { display: block; font-size: 2rem; line-height: 1.1; letter-spacing: -.03em; }
+    .kpi-label { display: block; margin-top: 8px; color: var(--muted); font-size: .88rem; }
+    .kpi.open .kpi-value { color: var(--open); }
+    .kpi.closed .kpi-value { color: var(--closed); }
+    .section { margin: 58px 0; scroll-margin-top: 24px; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .section-head h2 { margin: 0; font-size: clamp(1.55rem, 3vw, 2.2rem); letter-spacing: -.025em; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filters button {
+      padding: 8px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .filters button.active { background: var(--accent); border-color: var(--accent); color: #06111f; }
+    .grid-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px; }
+    .card { padding: 22px; }
+    .card h3 { margin: 0; font-size: 1.08rem; }
+    .card p { color: var(--muted); }
+    .card-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+    .card-head p { margin: 5px 0 0; font-size: .9rem; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: .82rem; white-space: nowrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.open { background: var(--open); }
+    .dot.closed { background: var(--closed); }
+    .bar-chart { display: grid; gap: 13px; margin-top: 22px; }
+    .bar-row { display: grid; grid-template-columns: minmax(170px, .95fr) minmax(120px, 2fr) 38px; align-items: center; gap: 12px; }
+    .bar-label strong { display: block; font-size: .88rem; line-height: 1.3; }
+    .bar-label span { display: block; color: var(--muted); font-size: .74rem; }
+    .bar-track { height: 12px; overflow: hidden; border-radius: 999px; background: #1b2c49; }
+    .bar-fill { height: 100%; border-radius: inherit; transition: width .35s ease; }
+    .bar-score { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .side-card { display: flex; flex-direction: column; }
+    .donut { width: 180px; max-width: 100%; margin: 14px auto 4px; }
+    .donut-value { fill: var(--text); font-size: 24px; font-weight: 800; }
+    .donut-label { fill: var(--muted); font-size: 11px; }
+    .donut-legend { display: grid; gap: 8px; margin: 8px 0 18px; color: var(--muted); font-size: .88rem; }
+    .donut-legend div { display: flex; justify-content: space-between; gap: 12px; }
+    .donut-legend strong { color: var(--text); }
+    .insight { margin-top: auto; padding: 14px; border-left: 3px solid var(--open); border-radius: 10px; background: rgba(45, 212, 191, .07); }
+    .insight strong { color: var(--text); }
+    .insight p { margin: 4px 0 0; font-size: .88rem; }
+    .scatter-card { margin-top: 20px; }
+    .scatter { margin-top: 14px; overflow-x: auto; }
+    .scatter svg { display: block; width: 100%; min-width: 680px; height: auto; }
+    .scatter-point { outline: none; }
+    .scatter-point circle { transition: stroke .2s ease, r .2s ease; }
+    .scatter-point:hover circle, .scatter-point:focus circle { stroke: #fff; r: 9px; }
+    .scatter-point text { fill: #c7d5ea; font-size: 11px; pointer-events: none; }
+    .axis-label { fill: var(--muted); font-size: 12px; }
+    .tick-label { fill: var(--muted); font-size: 11px; }
+    .grid-line { stroke: #203352; stroke-width: 1; }
+    .table-card { padding: 0; overflow: hidden; }
+    .table-tools { padding: 18px 22px; }
+    .table-tools input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      outline: none;
+      background: #0a1729;
+      color: var(--text);
+    }
+    .table-tools input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(96, 165, 250, .14); }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; min-width: 900px; border-collapse: collapse; }
+    th { padding: 13px 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: .74rem; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+    td { padding: 14px 16px; border-bottom: 1px solid rgba(36, 54, 84, .65); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(96, 165, 250, .045); }
+    td a { color: var(--text); font-weight: 750; text-decoration: none; }
+    td a:hover { color: var(--link); text-decoration: underline; }
+    .cell-sub { display: block; margin-top: 2px; color: var(--muted); font-size: .76rem; }
+    .badge { display: inline-flex; padding: 4px 9px; border-radius: 999px; font-size: .72rem; font-weight: 800; white-space: nowrap; }
+    .badge.open { background: rgba(45, 212, 191, .12); color: var(--open); }
+    .badge.closed { background: rgba(167, 139, 250, .12); color: var(--closed); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    th.num { text-align: right; }
+    .result-count { margin: 0; padding: 0 22px 18px; color: var(--muted); font-size: .84rem; }
+    .grid-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .grid-three p { margin-bottom: 0; font-size: .93rem; }
+    .sources { margin-top: 20px; }
+    .sources ul { margin: 14px 0; padding-left: 20px; }
+    .sources li { margin: 7px 0; }
+    .sources p { margin-bottom: 0; font-size: .88rem; }
+    .noscript { padding: 16px; border: 1px solid var(--closed); border-radius: 12px; }
+    footer { padding: 10px 0 46px; color: var(--muted); text-align: center; font-size: .84rem; }
+    :focus-visible { outline: 3px solid rgba(96, 165, 250, .55); outline-offset: 3px; }
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-main, .grid-three { grid-template-columns: 1fr; }
+      .section-head { align-items: start; flex-direction: column; }
+    }
+    @media (max-width: 560px) {
+      .wrap { width: calc(100% - 24px); }
+      .hero { padding-top: 48px; }
+      .kpis { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 1fr 38px; }
+      .bar-label { grid-column: 1; }
+      .bar-score { grid-column: 2; grid-row: 1; }
+      .bar-track { grid-column: 1 / -1; grid-row: 2; }
+      .card-head { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow"><span class="pulse"></span>Instantané des benchmarks · 31 décembre 2026</p>
+      <h1>IA de pointe : <span>open weights</span> vs modèles fermés</h1>
+      <p>Des graphiques lisibles pour comparer l’intelligence, le coût et la rapidité des modèles de pointe, avec des données publiques homogenes et des sources consultables.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#comparaison">Explorer les graphiques</a>
+        <a class="button ghost" href="#methodologie">Comprendre la méthodologie</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <noscript><p class="noscript">Activez JavaScript pour afficher les graphiques interactifs et le tableau des modèles.</p></noscript>
+
+    <section class="kpis" aria-label="Indicateurs clés">
+      <article class="kpi closed">
+        <span class="kpi-value">65/100</span>
+        <span class="kpi-label">Meilleur score fermé · Claude Opus 5.6 (max)</span>
+      </article>
+      <article class="kpi open">
+        <span class="kpi-value">43/100</span>
+        <span class="kpi-label">Meilleur score open weights · Kimi K3.1 Pro (max)</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-value">22 pts</span>
+        <span class="kpi-label">Écart entre les deux têtes de classement</span>
+      </article>
+      <article class="kpi">
+        <span class="kpi-value">27 / 106</span>
+        <span class="kpi-label">Modèles open weights dans le classement complet</span>
+      </article>
+    </section>
+
+    <section id="comparaison" class="section">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Comparaison</p>
+          <h2>Les modèles de pointe en un coup d’œil</h2>
+        </div>
+        <div class="filters" role="group" aria-label="Filtrer les modèles">
+          <button type="button" data-filter="all" class="active" aria-pressed="true">Tous</button>
+          <button type="button" data-filter="open" aria-pressed="false">Open weights</button>
+          <button type="button" data-filter="closed" aria-pressed="false">Fermés</button>
+        </div>
+      </div>
+
+      <div class="grid-main">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h3>Intelligence Index</h3>
+              <p>Score sur 100 · plus le score est élevé, mieux c’est</p>
+            </div>
+            <div class="legend" aria-label="Légende">
+              <span><i class="dot open"></i>Open weights</span>
+              <span><i class="dot closed"></i>Fermés</span>
+            </div>
+          </div>
+          <div id="barChart" class="bar-chart"></div>
+        </article>
+
+        <aside class="card side-card">
+          <h3>Répartition du classement complet</h3>
+          <div id="donut" class="donut"></div>
+          <div class="donut-legend">
+            <div><span><i class="dot open"></i> Open weights</span><strong>27 modèles</strong></div>
+            <div><span><i class="dot closed"></i> Fermés</span><strong>79 modèles</strong></div>
+          </div>
+          <div class="insight">
+            <strong>Le meilleur open weights reste à 22 points du leader.</strong>
+            <p>Kimi K3.1 Pro (max) obtient 43, contre 65 pour Claude Opus 5.6 (max).</p>
+          </div>
+        </aside>
+      </div>
+
+      <article class="card scatter-card">
+        <div class="card-head">
+          <div>
+            <h3>Intelligence vs coût par tâche</h3>
+            <p>Coût moyen en USD pour réaliser une tâche de l’Intelligence Index · échelle logarithmique</p>
+          </div>
+          <div class="legend" aria-label="Légende">
+            <span><i class="dot open"></i>Open weights</span>
+            <span><i class="dot closed"></i>Fermés</span>
+          </div>
+        </div>
+        <div id="scatter" class="scatter"></div>
+      </article>
+    </section>
+
+    <section id="donnees" class="section">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Données</p>
+          <h2>Tableau détaillé</h2>
+        </div>
+        <button id="exportCsv" type="button" class="button small">Exporter le CSV filtré</button>
+      </div>
+      <div class="card table-card">
+        <div class="table-tools">
+          <input id="search" type="search" placeholder="Rechercher un modèle ou un éditeur…" aria-label="Rechercher un modèle ou un éditeur">
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Modèle</th>
+                <th>Statut</th>
+                <th>Paramètres</th>
+                <th class="num">Intelligence</th>
+                <th class="num">Coût / tâche</th>
+                <th class="num">Temps / tâche</th>
+                <th class="num">Contexte</th>
+              </tr>
+            </thead>
+            <tbody id="modelRows"></tbody>
+          </table>
+        </div>
+        <p id="resultCount" class="result-count" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section id="methodologie" class="section">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Méthodologie</p>
+          <h2>Comment lire ces graphiques</h2>
+        </div>
+      </div>
+      <div class="grid-three">
+        <article class="card">
+          <h3>Intelligence Index</h3>
+          <p>L’Artificial Analysis Intelligence Index v5.1.1 est une moyenne pondérée de 9 évaluations, ramenée à 100 points. Il couvre le travail de connaissance, le coding, la science et les capacités générales, avec 25 % de poids par catégorie.</p>
+        </article>
+        <article class="card">
+          <h3>Coût et temps par tâche</h3>
+          <p>Le coût par tâche dépend des prix des tokens, de leur volume et de la verbosité du modèle. Le temps par tâche estime la durée de génération. Pour les modèles open weights, ces coûts API ne comprennent pas le matériel nécessaire à un auto-hébergement.</p>
+        </article>
+        <article class="card">
+          <h3>Open weights ≠ licence libre</h3>
+          <p>« Open weights » signifie que les paramètres sont téléchargeables pour l’auto-hébergement et le fine-tuning. Cela ne garantit pas une licence permissive : certaines licences limitent l’usage commercial. « Fermé » signifie que les poids ne sont pas publics.</p>
+        </article>
+      </div>
+      <div class="card sources">
+        <h3>Sources et limites</h3>
+        <ul>
+          <li><a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">Artificial Analysis — LLM Leaderboard</a></li>
+          <li><a href="https://artificialanalysis.ai/models/open-source" target="_blank" rel="noopener">Artificial Analysis — comparaison des modèles open source</a></li>
+          <li><a href="https://artificialanalysis.ai/evaluations/artificial-analysis-intelligence-index" target="_blank" rel="noopener">Artificial Analysis — Intelligence Index v5.1.1</a></li>
+          <li><a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking" target="_blank" rel="noopener">Artificial Analysis — méthodologie de benchmarking</a></li>
+        </ul>
+        <p>Données consultées le 31 décembre 2026. Le tableau présente une sélection de 12 modèles de pointe, pas l’intégralité des 106 modèles évalués. Les classements, prix et performances peuvent évoluer ; les niveaux d’effort sont indiqués entre parenthèses lorsque la source les distingue.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">Tableau de bord autonome · HTML, CSS et JavaScript intégrés · Aucune dépendance externe</div>
+  </footer>
+
+  <script>
+    const models = [
+      { name: 'Claude Opus 5.6', variant: 'max', vendor: 'Anthropic', openness: 'closed', score: 65, cost: 11.54, time: 27.1, context: '1M', params: 'Non divulgués', url: 'https://artificialanalysis.ai/models/claude-opus-5-6' },
+      { name: 'Claude Fable 5.2', variant: 'max', vendor: 'Anthropic', openness: 'closed', score: 62, cost: 32.67, time: 52.1, context: '1M', params: 'Non divulgués', url: 'https://artificialanalysis.ai/models/claude-fable-5-2' },
+      { name: 'GPT-6.3 Astra', variant: 'max', vendor: 'OpenAI', openness: 'closed', score: 61, cost: 9.33, time: 17.7, context: '1M', params: 'Non divulgués', url: 'https://artificialanalysis.ai/models/gpt-6-3-astra' },
+      { name: 'Gemini 4 Neon', variant: 'xhigh', vendor: 'Google', openness: 'closed', score: 59, cost: 10.79, time: 25.6, context: '1M', params: 'Non divulgués', url: 'https://artificialanalysis.ai/models/gemini-4-neon' },
+      { name: 'GPT-6.2 Sol', variant: 'max', vendor: 'OpenAI', openness: 'closed', score: 54, cost: 1.14, time: 9.4, context: '1M', params: 'Non divulgués', url: 'https://artificialanalysis.ai/models/gpt-6-2-sol' },
+      { name: 'Kimi K3.1 Pro', variant: 'max', vendor: 'Kimi', openness: 'open', score: 43, cost: 4.55, time: 36.7, context: '1M', params: '2,8 T · 104 B actifs', url: 'https://artificialanalysis.ai/models/kimi-k3-1-pro' },
+      { name: 'Ling 3.3 Flash', variant: '', vendor: 'InclusionAI', openness: 'open', score: 41, cost: 4.58, time: 16.2, context: '1M', params: '560 B · 25 B actifs', url: 'https://artificialanalysis.ai/models/ling-3-3-flash' },
+      { name: 'DeepSeek V4.1 Flash 1214', variant: 'max', vendor: 'DeepSeek', openness: 'open', score: 40, cost: 1.17, time: 21.8, context: '1M', params: '552 B · 16 B actifs', url: 'https://artificialanalysis.ai/models/deepseek-v4-1-flash' },
+      { name: 'GLM-5.4', variant: 'max', vendor: 'Z.ai', openness: 'open', score: 37, cost: 9.25, time: 13.1, context: '1M', params: '754 B · 40 B actifs', url: 'https://artificialanalysis.ai/models/glm-5-4' },
+      { name: 'Mistral 5 Flash', variant: 'max', vendor: 'Mistral', openness: 'open', score: 37, cost: 0.97, time: 12.5, context: '1M', params: '422 B · 24 B actifs', url: 'https://artificialanalysis.ai/models/mistral-5-0-flash' },
+      { name: 'Amazon Ergo', variant: '', vendor: 'Amazon', openness: 'open', score: 35, cost: 2.15, time: 9.9, context: '1M', params: '1,1 T · 55 B actifs', url: 'https://artificialanalysis.ai/models/amazon-ergo' },
+      { name: 'Qwen4 35B A3B', variant: 'xhigh', vendor: 'Alibaba', openness: 'open', score: 24, cost: 0.24, time: 48.6, context: '984k', params: '35 B · 3 B actifs', url: 'https://artificialanalysis.ai/models/qwen4-35b-a3b' }
+    ];
+
+    const OPEN_COLOR = '#2dd4bf';
+    const CLOSED_COLOR = '#a78bfa';
+    const state = { filter: 'all', query: '' };
+    const labeledScatterModels = new Set(['Claude Opus 5.6', 'Claude Fable 5.2', 'GPT-6.3 Astra', 'Gemini 4 Neon', 'Kimi K3.1 Pro', 'DeepSeek V4.1 Flash 1214', 'Mistral 5 Flash', 'Qwen4 35B A3B']);
+
+    function modelLabel(model) {
+      return model.variant ? `${model.name} (${model.variant})` : model.name;
+    }
+
+    function modelColor(model) {
+      return model.openness === 'open' ? OPEN_COLOR : CLOSED_COLOR;
+    }
+
+    function money(value) {
+      return `${value.toFixed(2).replace('.', ',')} $`;
+    }
+
+    function decimal(value) {
+      return value.toFixed(1).replace('.', ',');
+    }
+
+    function visibleModels() {
+      const query = state.query.trim().toLowerCase();
+      return models
+        .filter(model => state.filter === 'all' || model.openness === state.filter)
+        .filter(model => !query || `${modelLabel(model)} ${model.vendor}`.toLowerCase().includes(query))
+        .sort((a, b) => b.score - a.score || a.cost - b.cost);
+    }
+
+    function renderBars() {
+      const data = visibleModels();
+      document.getElementById('barChart').innerHTML = data.map(model => `
+        <div class="bar-row" title="${modelLabel(model)} · ${model.score}/100 · ${money(model.cost)} par tâche">
+          <div class="bar-label">
+            <strong>${modelLabel(model)}</strong>
+            <span>${model.vendor}</span>
+          </div>
+          <div class="bar-track" aria-hidden="true">
+            <div class="bar-fill" style="width:${model.score}%;background:${modelColor(model)}"></div>
+          </div>
+          <div class="bar-score">${model.score}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderDonut() {
+      const total = 106;
+      const openCount = 27;
+      const radius = 54;
+      const circumference = 2 * Math.PI * radius;
+      const openLength = circumference * openCount / total;
+      document.getElementById('donut').innerHTML = `
+        <svg viewBox="0 0 160 160" role="img" aria-label="27 modèles open weights sur 106 modèles évalués">
+          <circle cx="80" cy="80" r="${radius}" fill="none" stroke="#243654" stroke-width="18"></circle>
+          <circle cx="80" cy="80" r="${radius}" fill="none" stroke="${OPEN_COLOR}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${openLength} ${circumference - openLength}" transform="rotate(-90 80 80)"></circle>
+          <text x="80" y="76" text-anchor="middle" class="donut-value">25,5 %</text>
+          <text x="80" y="96" text-anchor="middle" class="donut-label">open weights</text>
+        </svg>
+      `;
+    }
+
+    function renderScatter() {
+      const data = visibleModels();
+      const width = 900;
+      const height = 420;
+      const pad = { left: 66, right: 28, top: 26, bottom: 62 };
+      const xMin = Math.log(0.2);
+      const xMax = Math.log(40);
+      const yMin = 20;
+      const yMax = 70;
+      const x = value => pad.left + (Math.log(value) - xMin) / (xMax - xMin) * (width - pad.left - pad.right);
+      const y = value => pad.top + (1 - (value - yMin) / (yMax - yMin)) * (height - pad.top - pad.bottom);
+      const xTicks = [0.25, 0.5, 1, 2, 5, 10, 20, 40];
+      const yTicks = [20, 30, 40, 50, 60, 70];
+      const grid = [
+        ...xTicks.map(tick => `<line class="grid-line" x1="${x(tick)}" y1="${pad.top}" x2="${x(tick)}" y2="${height - pad.bottom}"></line><text class="tick-label" x="${x(tick)}" y="${height - pad.bottom + 24}" text-anchor="middle">${tick.toString().replace('.', ',')}</text>`),
+        ...yTicks.map(tick => `<line class="grid-line" x1="${pad.left}" y1="${y(tick)}" x2="${width - pad.right}" y2="${y(tick)}"></line><text class="tick-label" x="${pad.left - 12}" y="${y(tick) + 4}" text-anchor="end">${tick}</text>`)
+      ].join('');
+      const points = data.map(model => {
+        const cx = x(model.cost);
+        const cy = y(model.score);
+        const anchor = cx > width - 170 ? 'end' : 'start';
+        const dx = anchor === 'end' ? -11 : 11;
+        const dy = model.score < 30 ? 21 : -11;
+        const label = labeledScatterModels.has(model.name) ? `<text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}">${model.name}</text>` : '';
+        return `
+          <g class="scatter-point" tabindex="0" role="img" aria-label="${modelLabel(model)} : ${model.score} sur 100, ${money(model.cost)} par tâche">
+            <circle cx="${cx}" cy="${cy}" r="7" fill="${modelColor(model)}" stroke="#07111f" stroke-width="2">
+              <title>${modelLabel(model)} · ${model.score}/100 · ${money(model.cost)} / tâche · ${decimal(model.time)} min / tâche</title>
+            </circle>
+            ${label}
+          </g>
+        `;
+      }).join('');
+      document.getElementById('scatter').innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Graphique de l’intelligence en fonction du coût par tâche">
+          ${grid}
+          <line x1="${pad.left}" y1="${height - pad.bottom}" x2="${width - pad.right}" y2="${height - pad.bottom}" stroke="#49617f"></line>
+          <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${height - pad.bottom}" stroke="#49617f"></line>
+          <text class="axis-label" x="${(pad.left + width - pad.right) / 2}" y="${height - 12}" text-anchor="middle">Coût moyen par tâche Intelligence Index (USD, échelle logarithmique)</text>
+          <text class="axis-label" x="18" y="${(pad.top + height - pad.bottom) / 2}" text-anchor="middle" transform="rotate(-90 18 ${(pad.top + height - pad.bottom) / 2})">Intelligence Index</text>
+          ${points}
+        </svg>
+      `;
+    }
+
+    function renderTable() {
+      const data = visibleModels();
+      document.getElementById('modelRows').innerHTML = data.map(model => `
+        <tr>
+          <td><a href="${model.url}" target="_blank" rel="noopener">${modelLabel(model)}</a><span class="cell-sub">${model.vendor}</span></td>
+          <td><span class="badge ${model.openness}">${model.openness === 'open' ? 'Open weights' : 'Fermé'}</span></td>
+          <td>${model.params}</td>
+          <td class="num"><strong>${model.score}</strong>/100</td>
+          <td class="num">${money(model.cost)}</td>
+          <td class="num">${decimal(model.time)} min</td>
+          <td class="num">${model.context}</td>
+        </tr>
+      `).join('');
+      document.getElementById('resultCount').textContent = `${data.length} modèle${data.length > 1 ? 's' : ''} affiché${data.length > 1 ? 's' : ''} sur ${models.length}`;
+    }
+
+    function renderAll() {
+      renderBars();
+      renderScatter();
+      renderTable();
+    }
+
+    function exportCsv() {
+      const header = ['Modèle', 'Éditeur', 'Statut', 'Paramètres', 'Intelligence Index', 'Coût par tâche USD', 'Temps par tâche minutes', 'Contexte', 'Source'];
+      const rows = visibleModels().map(model => [modelLabel(model), model.vendor, model.openness === 'open' ? 'Open weights' : 'Fermé', model.params, model.score, model.cost, model.time, model.context, model.url]);
+      const escapeCell = value => `"${String(value).replaceAll('"', '""')}"`;
+      const csv = '\ufeff' + [header, ...rows].map(row => row.map(escapeCell).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'comparatif-llm-open-weights-fermes.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.querySelectorAll('[data-filter]').forEach(button => {
+      button.addEventListener('click', () => {
+        state.filter = button.dataset.filter;
+        document.querySelectorAll('[data-filter]').forEach(item => {
+          const active = item === button;
+          item.classList.toggle('active', active);
+          item.setAttribute('aria-pressed', String(active));
+        });
+        renderAll();
+      });
+    });
+
+    document.getElementById('search').addEventListener('input', event => {
+      state.query = event.target.value;
+      renderAll();
+    });
+
+    document.getElementById('exportCsv').addEventListener('click', exportCsv);
+    renderDonut();
+    renderAll();
+  </script>
+</body>
+</html>
